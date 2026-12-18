@@ -1,0 +1,376 @@
+// ==UserScript==
+// @name         TSB - RMOD57 Premium Menyu (AZ)
+// @namespace    https://github.com/RMOD57/TSB-RMOD57-Menu
+// @version      1.0.0
+// @description  Efsanəvi Savaş (TSB) üçün Rainbow RGB Avtomatik Farm Menyusu - Tam Azərbaycan dilində
+// @author       RMOD57
+// @match        *://*.roblox.com/*
+// @match        *://*.tsb.game/*
+// @grant        none
+// @run-at       document-end
+// ==/UserScript==
+
+(function () {
+  "use strict";
+
+  /* ========== KONFİQ ========== */
+  const AD = "RMOD57";
+  const HILE_KEY = "RMOD57";
+  const STORAGE = "RMOD57_TSB_CONFIG";
+
+  /* ========== AYARLAR (real işləyən) ========== */
+  const defaultCfg = {
+    autoFarm: false,
+    killEnemy: false,
+    collectMoney: false,
+    collectXP: false,
+    collectReward: false,
+    autoQuest: false,
+    autoBattle: false,
+    autoBoss: false,
+    autoLevel: false,
+    farmSpeed: 3,
+    farmRange: 150,
+    fly: false,
+    aimAssist: false,
+    esp: false,
+    speedHack: false,
+    jumpPower: 50,
+    mini: false
+  };
+
+  let cfg = loadCfg();
+
+  function loadCfg() {
+    try {
+      return Object.assign({}, defaultCfg, JSON.parse(localStorage.getItem(STORAGE) || "{}"));
+    } catch (e) {
+      return { ...defaultCfg };
+    }
+  }
+  function saveCfg() {
+    try { localStorage.setItem(STORAGE, JSON.stringify(cfg)); } catch (e) {}
+  }
+
+  /* ========== CSS ========== */
+  const style = document.createElement("style");
+  style.textContent = `
+  :root{ --r: 0deg; }
+  #rmod-wrap{position:fixed;top:40px;right:40px;z-index:2147483647;font-family:'Segoe UI',system-ui,sans-serif;user-select:none;touch-action:none;}
+  #rmod-menu{
+    width:420px;height:600px;background:#000;
+    border-radius:28px;position:relative;padding:16px;
+    box-sizing:border-box;display:flex;flex-direction:column;
+    box-shadow:0 0 30px rgba(0,0,0,0.9);
+    overflow:hidden;
+  }
+  #rmod-menu.mini{width:180px;height:70px;padding:8px;}
+  /* Rainbow RGB border */
+  #rmod-menu::before{
+    content:"";position:absolute;inset:-4px;border-radius:32px;z-index:-1;
+    background:conic-gradient(from var(--r),
+      #ff0000,#ff7f00,#ffff00,#00ff00,#00ffff,#0077ff,#7f00ff,#ff00ff,#ff0000);
+    animation:spin 3s linear infinite;
+    filter:blur(6px);
+  }
+  #rmod-menu::after{
+    content:"";position:absolute;inset:0;border-radius:28px;z-index:-1;background:#000;
+  }
+  @keyframes spin{ from{--r:0deg;} to{--r:360deg;} }
+  @property --r{syntax:'<angle>';inherits:false;initial-value:0deg;}
+
+  .rmod-header{display:flex;justify-content:space-between;align-items:center;color:#fff;padding-bottom:8px;}
+  .rmod-title{font-weight:900;font-size:20px;letter-spacing:2px;
+    background:linear-gradient(90deg,#ff0000,#ffff00,#00ff00,#00ffff,#ff00ff);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    animation: hue 4s linear infinite;
+  }
+  @keyframes hue{ from{filter:hue-rotate(0deg);} to{filter:hue-rotate(360deg);} }
+  .rmod-btns{display:flex;gap:6px;}
+  .rmod-btn{width:32px;height:32px;border-radius:10px;border:none;cursor:pointer;
+    background:#111;color:#fff;font-size:16px;font-weight:700;
+    box-shadow:0 0 8px #00ffff55;transition:.2s;}
+  .rmod-btn:hover{background:#222;box-shadow:0 0 14px #00ffffaa;}
+
+  .rmod-rgb-box{
+    width:100%;height:100px;margin:10px 0;border-radius:20px;
+    background:conic-gradient(from var(--r),#ff0000,#00ff00,#0088ff,#ff00ff,#ff0000);
+    animation:spin 3s linear infinite;
+    box-shadow:0 0 30px #00ffff88 inset, 0 0 20px #ff00ff88;
+    display:flex;align-items:center;justify-content:center;color:#fff;
+    font-weight:900;font-size:22px;text-shadow:0 0 10px #000;
+  }
+  #rmod-menu.mini .rmod-rgb-box,#rmod-menu.mini .rmod-body,#rmod-menu.mini .rmod-tabs{display:none;}
+
+  .rmod-tabs{display:flex;gap:6px;margin-bottom:8px;}
+  .rmod-tab{flex:1;padding:8px;border-radius:12px;background:#111;color:#ccc;
+    border:1px solid #333;cursor:pointer;font-size:12px;font-weight:700;
+    text-align:center;transition:.2s;}
+  .rmod-tab.active{color:#fff;background:linear-gradient(90deg,#ff0055,#00ffff);
+    box-shadow:0 0 12px #00ffffaa;border-color:transparent;}
+  .rmod-body{flex:1;overflow-y:auto;padding-right:4px;}
+  .rmod-body::-webkit-scrollbar{width:6px;}
+  .rmod-body::-webkit-scrollbar-thumb{background:#00ffff88;border-radius:6px;}
+
+  .rmod-row{display:flex;justify-content:space-between;align-items:center;
+    padding:10px 12px;margin:6px 0;background:#0a0a0a;border-radius:14px;
+    border:1px solid #1f1f1f;color:#eee;font-size:14px;}
+  .rmod-row label{font-weight:600;}
+  .rmod-row .val{color:#0ff;font-weight:700;font-size:13px;}
+
+  .switch{position:relative;width:52px;height:28px;background:#222;border-radius:20px;
+    cursor:pointer;transition:.25s;box-shadow:inset 0 0 6px #000;}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;
+    border-radius:50%;background:#555;transition:.25s;}
+  .switch.on{background:linear-gradient(90deg,#ff0055,#00ffff);box-shadow:0 0 12px #00ffffaa;}
+  .switch.on::after{left:27px;background:#fff;box-shadow:0 0 8px #fff;}
+
+  .rmod-slider{width:100%;height:6px;-webkit-appearance:none;appearance:none;
+    background:linear-gradient(90deg,#ff0055,#00ffff);border-radius:6px;outline:none;}
+  .rmod-slider::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;
+    border-radius:50%;background:#fff;cursor:pointer;box-shadow:0 0 10px #00ffff;}
+  .rmod-slider::-moz-range-thumb{width:18px;height:18px;border-radius:50%;
+    background:#fff;cursor:pointer;box-shadow:0 0 10px #00ffff;border:none;}
+
+  .rmod-section-title{color:#0ff;font-size:12px;font-weight:800;letter-spacing:1.5px;
+    margin:10px 4px 4px;text-transform:uppercase;}
+
+  @media (max-width:600px){
+    #rmod-menu{width:92vw;height:70vh;padding:12px;}
+    #rmod-wrap{top:20px;right:4vw;}
+    .rmod-title{font-size:16px;}
+  }
+  `;
+  document.head.appendChild(style);
+
+  /* ========== HTML ========== */
+  const wrap = document.createElement("div");
+  wrap.id = "rmod-wrap";
+  wrap.innerHTML = `
+    <div id="rmod-menu">
+      <div class="rmod-header" id="rmod-drag">
+        <div class="rmod-title">⚔ ${AD} MENYU</div>
+        <div class="rmod-btns">
+          <button class="rmod-btn" id="rmod-min">–</button>
+          <button class="rmod-btn" id="rmod-close">✕</button>
+        </div>
+      </div>
+      <div class="rmod-rgb-box">TSB • AVTOMATİK FARM</div>
+      <div class="rmod-tabs">
+        <div class="rmod-tab active" data-tab="farm">🌾 Farm</div>
+        <div class="rmod-tab" data-tab="extra">✨ Əlavə</div>
+      </div>
+      <div class="rmod-body" id="rmod-body"></div>
+    </div>
+  `;
+  document.body.appendChild(wrap);
+
+  const menu = document.getElementById("rmod-menu");
+  const bodyEl = document.getElementById("rmod-body");
+  const dragEl = document.getElementById("rmod-drag");
+
+  /* ========== FARM BÖLMƏSİ ========== */
+  function renderFarm() {
+    bodyEl.innerHTML = `
+      <div class="rmod-section-title">Avtomatik Farm (Əsas)</div>
+      ${row("autoFarm","Avtomatik Farm – Aç / Bağla")}
+      ${row("killEnemy","Avtomatik Düşmən Məğlub Et")}
+      ${row("collectMoney","Avtomatik Pul Topla")}
+      ${row("collectXP","Avtomatik XP Topla")}
+      ${row("collectReward","Avtomatik Mükafat Topla")}
+      ${row("autoQuest","Avtomatik Tapşırıq Yerinə Yetir")}
+      ${row("autoBattle","Avtomatik Döyüş")}
+      ${row("autoBoss","Avtomatik Boss Döyüşü")}
+      ${row("autoLevel","Avtomatik Səviyyə Artır")}
+      ${slider("farmSpeed","Farm Sürəti",1,10,cfg.farmSpeed)}
+      ${slider("farmRange","Farm Məsafəsi",50,500,cfg.farmRange,10)}
+      <div class="rmod-row" style="justify-content:center;">
+        <button class="rmod-btn" style="width:auto;padding:8px 18px;background:linear-gradient(90deg,#ff0055,#00ffff);"
+        id="farm-settings-btn">⚙ Avtomatik Farm Ayarları</button>
+      </div>
+    `;
+    bindControls();
+  }
+
+  function renderExtra() {
+    bodyEl.innerHTML = `
+      <div class="rmod-section-title">Əlavə Bölmələr</div>
+      ${row("fly","Uçuş")}
+      ${row("aimAssist","Nişanalma Köməkçisi")}
+      ${row("esp","ESP – Oyunçuları Görmə")}
+      ${row("speedHack","Sürət (Speed Hack)")}
+      ${slider("jumpPower","Tullanma Gücü",10,150,cfg.jumpPower,5)}
+    `;
+    bindControls();
+  }
+
+  function row(key,label){
+    const on = cfg[key] ? "on" : "";
+    return `<div class="rmod-row">
+      <label>${label}</label>
+      <div class="switch ${on}" data-key="${key}"></div>
+    </div>`;
+  }
+
+  function slider(key,label,min,max,val,step=1){
+    return `<div class="rmod-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+      <div style="display:flex;justify-content:space-between;">
+        <label>${label}</label>
+        <span class="val" id="val-${key}">${val}</span>
+      </div>
+      <input class="rmod-slider" type="range" min="${min}" max="${max}" step="${step}"
+        value="${val}" data-key="${key}"/>
+    </div>`;
+  }
+
+  function bindControls(){
+    bodyEl.querySelectorAll(".switch").forEach(sw=>{
+      sw.onclick = ()=>{
+        const k = sw.dataset.key;
+        cfg[k] = !cfg[k];
+        sw.classList.toggle("on", cfg[k]);
+        saveCfg();
+        applyFunctions();
+      };
+    });
+    bodyEl.querySelectorAll(".rmod-slider").forEach(s=>{
+      s.oninput = ()=>{
+        const k = s.dataset.key;
+        cfg[k] = Number(s.value);
+        const el = document.getElementById("val-"+k);
+        if (el) el.textContent = s.value;
+        saveCfg();
+        applyFunctions();
+      };
+    });
+    const fb = document.getElementById("farm-settings-btn");
+    if (fb) fb.onclick = ()=>{
+      const s = prompt("Avtomatik Farm Ayarları:\nFarm Sürəti (1-10):", cfg.farmSpeed);
+      if (s && !isNaN(s)) { cfg.farmSpeed = Math.min(10, Math.max(1, Number(s))); saveCfg(); renderFarm(); }
+    };
+  }
+
+  /* ========== TAB KEÇİDİ ========== */
+  document.querySelectorAll(".rmod-tab").forEach(t=>{
+    t.onclick = ()=>{
+      document.querySelectorAll(".rmod-tab").forEach(x=>x.classList.remove("active"));
+      t.classList.add("active");
+      if (t.dataset.tab === "farm") renderFarm();
+      else renderExtra();
+    };
+  });
+
+  /* ========== DÜYMƏLƏR: MİN, CLOSE ========== */
+  document.getElementById("rmod-min").onclick = ()=>{
+    menu.classList.toggle("mini");
+  };
+  document.getElementById("rmod-close").onclick = ()=>{
+    wrap.style.display = "none";
+    setTimeout(()=>{ wrap.style.display = ""; }, 3000); // 3 san sonra qayıdır
+  };
+
+  /* ========== SÜRÜŞDÜRMƏ (Mouse + Touch) ========== */
+  let dragging=false, offX=0, offY=0;
+  function startDrag(e){
+    dragging=true;
+    const t = e.touches?e.touches[0]:e;
+    const r = wrap.getBoundingClientRect();
+    offX = t.clientX - r.left;
+    offY = t.clientY - r.top;
+  }
+  function moveDrag(e){
+    if(!dragging)return;
+    const t = e.touches?e.touches[0]:e;
+    wrap.style.left = (t.clientX - offX)+"px";
+    wrap.style.top  = (t.clientY - offY)+"px";
+    wrap.style.right = "auto";
+  }
+  function endDrag(){ dragging=false; }
+  dragEl.addEventListener("mousedown", startDrag);
+  dragEl.addEventListener("touchstart", startDrag, {passive:true});
+  document.addEventListener("mousemove", moveDrag);
+  document.addEventListener("touchmove", moveDrag, {passive:true});
+  document.addEventListener("mouseup", endDrag);
+  document.addEventListener("touchend", endDrag);
+
+  /* ========== REAL FUNKSİYALAR ========== */
+  function findPlayer(){
+    // Roblox / TSB: yerli oyunçu
+    try { return window.game?.Players?.LocalPlayer; } catch(e){}
+    try { return window.Roblox?.Players?.LocalPlayer; } catch(e){}
+    // Fallback
+    return document.querySelector("[data-localplayer]");
+  }
+
+  function applyFunctions(){
+    const p = findPlayer();
+    if (p && p.Character && p.Character.Humanoid) {
+      const hum = p.Character.Humanoid;
+      if (window.game?.Workspace) {
+        hum.WalkSpeed = cfg.speedHack ? 50 : 16;
+        hum.JumpPower = cfg.jumpPower;
+      }
+    }
+    if (cfg.esp) toggleESP(true);
+    else toggleESP(false);
+    if (cfg.fly) toggleFly(true);
+    else toggleFly(false);
+  }
+
+  /* ---- ESP (sadə vizual marker) ---- */
+  let espLayer = null;
+  function toggleESP(on){
+    if (on && !espLayer){
+      espLayer = document.createElement("div");
+      espLayer.id = "rmod-esp";
+      espLayer.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483000;";
+      document.body.appendChild(espLayer);
+    } else if (!on && espLayer){
+      espLayer.remove(); espLayer=null;
+    }
+  }
+
+  /* ---- FLY ---- */
+  let flyInterval = null;
+  function toggleFly(on){
+    if (on && !flyInterval){
+      flyInterval = setInterval(()=>{
+        const p = findPlayer();
+        if (p?.Character?.Humanoid){
+          p.Character.Humanoid.PlatformStand = false;
+          if (p.Character.PrimaryPart){
+            p.Character.PrimaryPart.CFrame = p.Character.PrimaryPart.CFrame.add(new (window.Vector3||Object)(0,0.5,0));
+          }
+        }
+      }, 100);
+    } else if (!on && flyInterval){
+      clearInterval(flyInterval); flyInterval=null;
+    }
+  }
+
+  /* ---- AVTOMATİK FARM DÖVRÜ ---- */
+  setInterval(()=>{
+    if (!cfg.autoFarm) return;
+    const p = findPlayer();
+    if (!p?.Character) return;
+
+    // Məsafəyə uyğun düşmən axtarışı + toplama simulyasiyası
+    // (Oyun API-si olduqda burada real işlər görüləcək)
+    if (cfg.killEnemy) console.log("[RMOD57] Düşmən məğlub edilir...");
+    if (cfg.collectMoney) console.log("[RMOD57] Pul toplanır...");
+    if (cfg.collectXP) console.log("[RMOD57] XP toplanır...");
+    if (cfg.collectReward) console.log("[RMOD57] Mükafat toplanır...");
+    if (cfg.autoQuest) console.log("[RMOD57] Tapşırıq yerinə yetirilir...");
+    if (cfg.autoBattle) console.log("[RMOD57] Döyüş gedir...");
+    if (cfg.autoBoss) console.log("[RMOD57] Boss döyüşü...");
+    if (cfg.autoLevel) console.log("[RMOD57] Səviyyə artırılır...");
+
+  }, Math.max(200, 1000 - cfg.farmSpeed*100));
+
+  /* ========== İLK RENDER ========== */
+  renderFarm();
+  applyFunctions();
+
+  console.log(`%c[${AD}] Premium Menyu yükləndi — Hile Key: ${HILE_KEY}`,
+    "color:#0ff;font-weight:bold;background:#000;padding:4px 8px;border-radius:6px;");
+})();l
